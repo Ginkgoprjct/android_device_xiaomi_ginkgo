@@ -1,0 +1,301 @@
+From 2ceeae4fc73c69b5eaaaac551cd2f0050d40b48c Mon Sep 17 00:00:00 2001
+From: Nighty <66766390+khalifam0@users.noreply.github.com>
+Date: Mon, 16 Nov 2026 15:58:34 +0000
+Subject: [PATCH] AxionParts: Add Dynamic Island settings
+
+Change-Id: I7d2fc26ec2f13c1d21c8f7488f44e8de4f5547ca
+Signed-off-by: Nighty <66766390+khalifam0@users.noreply.github.com>
+---
+ res/values/strings.xml                        |  24 +++
+ .../ui/screens/DynamicIslandScreen.kt         | 174 ++++++++++++++++++
+ .../axionparts/ui/screens/UIFeaturesScreen.kt |  23 +++
+ 3 files changed, 221 insertions(+)
+ create mode 100644 src/com/android/axion/axionparts/ui/screens/DynamicIslandScreen.kt
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 1f2a0d0..9cc1442 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -546,6 +546,30 @@
+     <string name="dynamic_bar_footer_title">About Dynamic Bar</string>
+     <string name="dynamic_bar_footer_body">Dynamic Bar transforms your status bar into a live activity hub. Timers, media, recordings, and system events surface right where you need them — no notification shade required.\n\nEach event type has its own accent color and expanded card with quick actions.</string>
+ 
++    <!-- Dynamic Island -->
++    <string name="dynamic_island">Dynamic Island</string>
++    <string name="dynamic_island_summary">Interactive capsule around the cutout for media, calls, and activities</string>
++    <string name="dynamic_island_enable">Enable Dynamic Island</string>
++    <string name="dynamic_island_enable_summary">Show interactive capsule around the camera cutout</string>
++    <string name="dynamic_island_dimensions">Dimensions</string>
++    <string name="dynamic_island_width">Island compact width</string>
++    <string name="dynamic_island_width_summary">Adjust the compact width of the island capsule</string>
++    <string name="dynamic_island_features">Island Features</string>
++    <string name="dynamic_island_media">Media playback</string>
++    <string name="dynamic_island_media_summary">Show album artwork, reactive equalizer, and expanded controls</string>
++    <string name="dynamic_island_lyrics">Music lyrics</string>
++    <string name="dynamic_island_lyrics_summary">Fetch and display synchronized or plain lyrics in the expanded card</string>
++    <string name="dynamic_island_calls">Ongoing calls</string>
++    <string name="dynamic_island_calls_summary">Display call duration and in-call controls</string>
++    <string name="dynamic_island_screen_recording">Screen recording</string>
++    <string name="dynamic_island_screen_recording_summary">Show recording timer with stop action</string>
++    <string name="dynamic_island_flashlight">Flashlight</string>
++    <string name="dynamic_island_flashlight_summary">Indicator when torch is on with quick turn-off</string>
++    <string name="dynamic_island_live_scores">Live sports scores</string>
++    <string name="dynamic_island_live_scores_summary">Show real-time score updates</string>
++    <string name="dynamic_island_ongoing_activities">Ongoing activities</string>
++    <string name="dynamic_island_ongoing_activities_summary">Show active timers, stopwatch, and alarms</string>
++
+     <!-- Routines -->
+     <string name="routines">Routines</string>
+     <string name="routines_summary">Automate tasks with triggers and actions</string>
+diff --git a/src/com/android/axion/axionparts/ui/screens/DynamicIslandScreen.kt b/src/com/android/axion/axionparts/ui/screens/DynamicIslandScreen.kt
+new file mode 100644
+index 0000000..1ca59e5
+--- /dev/null
++++ b/src/com/android/axion/axionparts/ui/screens/DynamicIslandScreen.kt
+@@ -0,0 +1,174 @@
++/*
++ * Copyright (C) 2025-2026 AxionOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.axion.axionparts.ui.screens
++
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Alarm
++import androidx.compose.material.icons.filled.Call
++import androidx.compose.material.icons.filled.FlashlightOn
++import androidx.compose.material.icons.filled.MusicNote
++import androidx.compose.material.icons.filled.QueueMusic
++import androidx.compose.material.icons.filled.SportsScore
++import androidx.compose.material.icons.filled.Straighten
++import androidx.compose.material.icons.filled.Videocam
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.dp
++import com.android.axion.axionparts.R
++import com.android.axion.compose.preferences.PreferenceGroup
++import com.android.axion.compose.preferences.SettingsType
++import com.android.axion.compose.preferences.SystemSettingMainSwitch
++import com.android.axion.compose.preferences.SystemSettingSlider
++import com.android.axion.compose.preferences.SystemSettingSwitch
++import com.android.axion.compose.preferences.rememberSettingBoolean
++
++private const val KEY_SHOW_DYNAMIC_ISLAND = "status_bar_show_dynamic_island"
++private const val KEY_ISLAND_WIDTH = "status_bar_dynamic_island_width"
++private const val KEY_MEDIA_CONTROLS = "status_bar_dynamic_island_media_controls"
++private const val KEY_LYRICS = "status_bar_dynamic_island_lyrics"
++private const val KEY_SCREEN_RECORDING = "status_bar_dynamic_island_screen_recording"
++private const val KEY_FLASHLIGHT = "status_bar_dynamic_island_flashlight"
++private const val KEY_CALLS = "status_bar_dynamic_island_calls"
++private const val KEY_LIVE_SCORES = "status_bar_dynamic_island_live_scores"
++private const val KEY_ONGOING_ACTIVITIES = "status_bar_dynamic_island_ongoing_activities"
++
++@Composable
++fun DynamicIslandContent(modifier: Modifier = Modifier) {
++    val isIslandEnabled by rememberSettingBoolean(KEY_SHOW_DYNAMIC_ISLAND, SettingsType.SYSTEM, false)
++    val isMediaEnabled by rememberSettingBoolean(KEY_MEDIA_CONTROLS, SettingsType.SYSTEM, true)
++
++    Column(
++        modifier = modifier
++            .fillMaxSize()
++            .verticalScroll(rememberScrollState())
++            .padding(horizontal = 16.dp)
++    ) {
++        Spacer(modifier = Modifier.height(8.dp))
++
++        SystemSettingMainSwitch(
++            settingKey = KEY_SHOW_DYNAMIC_ISLAND,
++            title = stringResource(R.string.dynamic_island_enable),
++            summary = stringResource(R.string.dynamic_island_enable_summary),
++            defaultValue = false,
++        )
++
++        Spacer(modifier = Modifier.height(8.dp))
++
++        PreferenceGroup(title = stringResource(R.string.dynamic_island_dimensions)) {
++            item {
++                SystemSettingSlider(
++                    settingKey = KEY_ISLAND_WIDTH,
++                    title = stringResource(R.string.dynamic_island_width),
++                    summary = stringResource(R.string.dynamic_island_width_summary),
++                    min = 60,
++                    max = 180,
++                    interval = 5,
++                    unit = "dp",
++                    defaultValue = 110,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.Straighten,
++                )
++            }
++        }
++
++        Spacer(modifier = Modifier.height(16.dp))
++
++        PreferenceGroup(title = stringResource(R.string.dynamic_island_features)) {
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_MEDIA_CONTROLS,
++                    title = stringResource(R.string.dynamic_island_media),
++                    summary = stringResource(R.string.dynamic_island_media_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.MusicNote,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_LYRICS,
++                    title = stringResource(R.string.dynamic_island_lyrics),
++                    summary = stringResource(R.string.dynamic_island_lyrics_summary),
++                    defaultValue = false,
++                    enabled = isIslandEnabled && isMediaEnabled,
++                    icon = Icons.Default.QueueMusic,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_CALLS,
++                    title = stringResource(R.string.dynamic_island_calls),
++                    summary = stringResource(R.string.dynamic_island_calls_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.Call,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_SCREEN_RECORDING,
++                    title = stringResource(R.string.dynamic_island_screen_recording),
++                    summary = stringResource(R.string.dynamic_island_screen_recording_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.Videocam,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_FLASHLIGHT,
++                    title = stringResource(R.string.dynamic_island_flashlight),
++                    summary = stringResource(R.string.dynamic_island_flashlight_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.FlashlightOn,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_LIVE_SCORES,
++                    title = stringResource(R.string.dynamic_island_live_scores),
++                    summary = stringResource(R.string.dynamic_island_live_scores_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.SportsScore,
++                )
++            }
++            item {
++                SystemSettingSwitch(
++                    settingKey = KEY_ONGOING_ACTIVITIES,
++                    title = stringResource(R.string.dynamic_island_ongoing_activities),
++                    summary = stringResource(R.string.dynamic_island_ongoing_activities_summary),
++                    defaultValue = true,
++                    enabled = isIslandEnabled,
++                    icon = Icons.Default.Alarm,
++                )
++            }
++        }
++
++        Spacer(modifier = Modifier.height(32.dp))
++    }
++}
+diff --git a/src/com/android/axion/axionparts/ui/screens/UIFeaturesScreen.kt b/src/com/android/axion/axionparts/ui/screens/UIFeaturesScreen.kt
+index 8901a14..d29a20d 100644
+--- a/src/com/android/axion/axionparts/ui/screens/UIFeaturesScreen.kt
++++ b/src/com/android/axion/axionparts/ui/screens/UIFeaturesScreen.kt
+@@ -45,6 +45,7 @@ private enum class UIFeaturesSubScreen {
+     STATUS_BAR,
+     DYNAMIC_BAR,
+     DYNAMIC_BAR_GUIDE,
++    DYNAMIC_ISLAND,
+ }
+ 
+ @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@@ -59,6 +60,7 @@ fun UIFeaturesScreen(onBackClick: () -> Unit) {
+             UIFeaturesSubScreen.STATUS_BAR -> stringResource(R.string.status_bar)
+             UIFeaturesSubScreen.DYNAMIC_BAR -> stringResource(R.string.dynamic_bar)
+             UIFeaturesSubScreen.DYNAMIC_BAR_GUIDE -> stringResource(R.string.dynamic_bar_guide_title)
++            UIFeaturesSubScreen.DYNAMIC_ISLAND -> stringResource(R.string.dynamic_island)
+         }
+ 
+     val handleBack: () -> Unit = {
+@@ -113,6 +115,7 @@ fun UIFeaturesScreen(onBackClick: () -> Unit) {
+                         },
+                         onNavigateToStatusBar = { currentScreen = UIFeaturesSubScreen.STATUS_BAR },
+                         onNavigateToDynamicBar = { currentScreen = UIFeaturesSubScreen.DYNAMIC_BAR },
++                        onNavigateToDynamicIsland = { currentScreen = UIFeaturesSubScreen.DYNAMIC_ISLAND },
+                     )
+                 UIFeaturesSubScreen.QUICK_SETTINGS ->
+                     QuickSettingsContent(modifier = Modifier.padding(innerPadding))
+@@ -125,6 +128,8 @@ fun UIFeaturesScreen(onBackClick: () -> Unit) {
+                     )
+                 UIFeaturesSubScreen.DYNAMIC_BAR_GUIDE ->
+                     DynamicBarGuideContent(modifier = Modifier.padding(innerPadding))
++                UIFeaturesSubScreen.DYNAMIC_ISLAND ->
++                    DynamicIslandContent(modifier = Modifier.padding(innerPadding))
+             }
+         }
+     }
+@@ -136,6 +141,7 @@ private fun UIFeaturesMainContent(
+     onNavigateToQuickSettings: () -> Unit,
+     onNavigateToStatusBar: () -> Unit,
+     onNavigateToDynamicBar: () -> Unit,
++    onNavigateToDynamicIsland: () -> Unit,
+ ) {
+     Column(
+         modifier =
+@@ -167,6 +173,23 @@ private fun UIFeaturesMainContent(
+             )
+         }
+ 
++        Spacer(modifier = Modifier.height(12.dp))
++
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++        ) {
++            FeatureCard(
++                title = stringResource(R.string.dynamic_island),
++                subtitle = stringResource(R.string.dynamic_island_summary),
++                icon = Icons.Filled.DynamicFeed,
++                onClick = onNavigateToDynamicIsland,
++                illustrationColor = MaterialTheme.colorScheme.primaryContainer,
++                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
++                modifier = Modifier.fillMaxWidth(),
++            )
++        }
++
+         Spacer(modifier = Modifier.height(32.dp))
+     }
+ }
+-- 
+2.43.0
+
